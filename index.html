@@ -1,0 +1,525 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Симулятор: Гравитационный маневр</title>
+    <style>
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+        }
+
+        body {
+            background-color: #05070e;
+            color: #e2e8f0;
+            overflow: hidden;
+            width: 100vw;
+            height: 100vh;
+        }
+
+        canvas {
+            display: block;
+            width: 100%;
+            height: 100%;
+        }
+
+        .control-panel {
+            position: absolute;
+            top: 20px;
+            left: 20px;
+            width: 320px;
+            background: rgba(15, 23, 42, 0.85);
+            backdrop-filter: blur(8px);
+            border: 1px solid rgba(56, 189, 248, 0.3);
+            border-radius: 12px;
+            padding: 20px;
+            box-shadow: 0 8px 32px rgba(0, 0, 0, 0.6);
+            z-index: 10;
+        }
+
+        .control-panel h1 {
+            font-size: 1.25rem;
+            color: #38bdf8;
+            margin-bottom: 6px;
+        }
+
+        .subtitle {
+            font-size: 0.82rem;
+            color: #94a3b8;
+            margin-bottom: 18px;
+            line-height: 1.3;
+        }
+
+        .control-group {
+            margin-bottom: 16px;
+        }
+
+        .control-header {
+            display: flex;
+            justify-content: space-between;
+            font-size: 0.9rem;
+            margin-bottom: 6px;
+        }
+
+        .value-badge {
+            color: #38bdf8;
+            font-weight: bold;
+        }
+
+        input[type="range"] {
+            width: 100%;
+            cursor: pointer;
+            accent-color: #38bdf8;
+        }
+
+        .buttons {
+            display: flex;
+            gap: 10px;
+            margin-top: 20px;
+        }
+
+        button {
+            flex: 1;
+            padding: 10px 12px;
+            border: none;
+            border-radius: 8px;
+            font-size: 0.9rem;
+            font-weight: 600;
+            cursor: pointer;
+            transition: transform 0.1s, opacity 0.2s;
+        }
+
+        button:active {
+            transform: scale(0.97);
+        }
+
+        .btn-launch {
+            background: linear-gradient(135deg, #0284c7, #38bdf8);
+            color: #0f172a;
+        }
+
+        .btn-launch:hover {
+            opacity: 0.9;
+        }
+
+        .btn-reset {
+            background: #334155;
+            color: #f8fafc;
+        }
+
+        .btn-reset:hover {
+            background: #475569;
+        }
+
+        .telemetry {
+            margin-top: 20px;
+            padding-top: 15px;
+            border-top: 1px solid rgba(148, 163, 184, 0.2);
+        }
+
+        .telemetry-row {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 8px;
+            font-size: 0.9rem;
+        }
+
+        .speed-display {
+            font-size: 1.15rem;
+            font-weight: bold;
+            color: #4ade80;
+            font-variant-numeric: tabular-nums;
+        }
+
+        .status-text {
+            font-size: 0.85rem;
+            color: #fbbf24;
+            margin-top: 6px;
+            min-height: 1.2em;
+        }
+
+        .legend {
+            margin-top: 14px;
+            font-size: 0.8rem;
+            color: #94a3b8;
+            display: flex;
+            flex-direction: column;
+            gap: 5px;
+        }
+
+        .legend-item {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+
+        .dot {
+            width: 10px;
+            height: 10px;
+            border-radius: 50%;
+            display: inline-block;
+        }
+    </style>
+</head>
+<body>
+
+    <div class="control-panel">
+        <h1>Гравитационный маневр</h1>
+        <p class="subtitle">Симуляция разгона космического аппарата в гравитационном поле Юпитера</p>
+
+        <div class="control-group">
+            <div class="control-header">
+                <label for="speedSlider">Начальная скорость:</label>
+                <span class="value-badge"><span id="speedVal">24.0</span> км/с</span>
+            </div>
+            <input type="range" id="speedSlider" min="15" max="38" step="0.5" value="24.0">
+        </div>
+
+        <div class="control-group">
+            <div class="control-header">
+                <label for="angleSlider">Угол запуска:</label>
+                <span class="value-badge"><span id="angleVal">-58</span>°</span>
+            </div>
+            <input type="range" id="angleSlider" min="-110" max="10" step="1" value="-58">
+        </div>
+
+        <div class="control-group">
+            <div class="control-header">
+                <label for="jupiterPosSlider">Начальная позиция Юпитера:</label>
+                <span class="value-badge"><span id="jupAngleVal">-40</span>°</span>
+            </div>
+            <input type="range" id="jupiterPosSlider" min="-120" max="40" step="2" value="-40">
+        </div>
+
+        <div class="buttons">
+            <button class="btn-launch" id="launchBtn">Запустить анимацию</button>
+            <button class="btn-reset" id="resetBtn">Сброс</button>
+        </div>
+
+        <div class="telemetry">
+            <div class="telemetry-row">
+                <span>Текущая скорость зонда:</span>
+                <span class="speed-display"><span id="currentSpeed">24.0</span> км/с</span>
+            </div>
+            <div class="telemetry-row">
+                <span>Изменение скорости (Δv):</span>
+                <span id="deltaV" style="color: #38bdf8; font-weight: bold;">0.0 км/с</span>
+            </div>
+            <div class="status-text" id="statusMsg">Настройте параметры и нажмите «Запустить»</div>
+        </div>
+
+        <div class="legend">
+            <div class="legend-item"><span class="dot" style="background: #facc15; box-shadow: 0 0 8px #facc15;"></span> Солнце (центр масс)</div>
+            <div class="legend-item"><span class="dot" style="background: #f97316;"></span> Юпитер (движется против часовой)</div>
+            <div class="legend-item"><span class="dot" style="background: #38bdf8;"></span> Космический зонд</div>
+        </div>
+    </div>
+
+    <canvas id="simCanvas"></canvas>
+
+    <script>
+        const canvas = document.getElementById('simCanvas');
+        const ctx = canvas.getContext('2d');
+
+        const speedSlider = document.getElementById('speedSlider');
+        const angleSlider = document.getElementById('angleSlider');
+        const jupiterPosSlider = document.getElementById('jupiterPosSlider');
+        const speedVal = document.getElementById('speedVal');
+        const angleVal = document.getElementById('angleVal');
+        const jupAngleVal = document.getElementById('jupAngleVal');
+        const currentSpeedEl = document.getElementById('currentSpeed');
+        const deltaVEl = document.getElementById('deltaV');
+        const statusMsg = document.getElementById('statusMsg');
+        const launchBtn = document.getElementById('launchBtn');
+        const resetBtn = document.getElementById('resetBtn');
+
+        let width, height, centerX, centerY;
+        function resizeCanvas() {
+            width = canvas.width = window.innerWidth;
+            height = canvas.height = window.innerHeight;
+            centerX = width / 2 + 120;
+            centerY = height / 2;
+        }
+        window.addEventListener('resize', () => {
+            resizeCanvas();
+            if (!isRunning) resetSimulation();
+        });
+        resizeCanvas();
+
+        const stars = [];
+        for (let i = 0; i < 220; i++) {
+            stars.push({
+                x: Math.random(),
+                y: Math.random(),
+                size: Math.random() * 1.8 + 0.4,
+                alpha: Math.random() * 0.7 + 0.3
+            });
+        }
+
+        const G_SUN = 9500;
+        const G_JUPITER = 1350;
+        const SUN_RADIUS = 24;
+        const JUPITER_RADIUS = 13;
+        const JUPITER_ORBIT_R = 260;
+        const JUPITER_ANGULAR_SPEED = Math.sqrt(G_SUN / Math.pow(JUPITER_ORBIT_R, 3));
+        const SPEED_SCALE = 4.0;
+
+        let isRunning = false;
+        let animationId = null;
+        let initialSpeedKm = parseFloat(speedSlider.value);
+
+        let jupiter = {
+            angle: 0,
+            x: 0,
+            y: 0
+        };
+
+        let probe = {
+            x: 0,
+            y: 0,
+            vx: 0,
+            vy: 0,
+            trail: []
+        };
+
+        function resetSimulation() {
+            isRunning = false;
+            if (animationId) cancelAnimationFrame(animationId);
+
+            initialSpeedKm = parseFloat(speedSlider.value);
+            const launchAngleDeg = parseFloat(angleSlider.value);
+            const jupStartDeg = parseFloat(jupiterPosSlider.value);
+
+            speedVal.textContent = initialSpeedKm.toFixed(1);
+            angleVal.textContent = launchAngleDeg;
+            jupAngleVal.textContent = jupStartDeg;
+
+            jupiter.angle = (jupStartDeg * Math.PI) / 180;
+            jupiter.x = centerX + JUPITER_ORBIT_R * Math.cos(jupiter.angle);
+            jupiter.y = centerY + JUPITER_ORBIT_R * Math.sin(jupiter.angle);
+
+            probe.x = centerX - 110;
+            probe.y = centerY + 110;
+
+            const speedSim = initialSpeedKm / SPEED_SCALE;
+            const angleRad = (launchAngleDeg * Math.PI) / 180;
+            probe.vx = speedSim * Math.cos(angleRad);
+            probe.vy = speedSim * Math.sin(angleRad);
+            probe.trail = [{ x: probe.x, y: probe.y }];
+
+            currentSpeedEl.textContent = initialSpeedKm.toFixed(1);
+            deltaVEl.textContent = "0.0 км/с";
+            deltaVEl.style.color = "#38bdf8";
+            statusMsg.textContent = "Готов к запуску. Белая линия — вектор старта.";
+            statusMsg.style.color = "#fbbf24";
+
+            draw();
+        }
+
+                function updatePhysics() {
+            const subSteps = 8;
+            const dt = 0.25 / subSteps;
+
+            for (let i = 0; i < subSteps; i++) {
+                jupiter.angle -= JUPITER_ANGULAR_SPEED * dt;
+                jupiter.x = centerX + JUPITER_ORBIT_R * Math.cos(jupiter.angle);
+                jupiter.y = centerY + JUPITER_ORBIT_R * Math.sin(jupiter.angle);
+
+                const dxSun = centerX - probe.x;
+                const dySun = centerY - probe.y;
+                const distSunSq = dxSun * dxSun + dySun * dySun;
+                const distSun = Math.sqrt(distSunSq);
+
+                if (distSun < SUN_RADIUS + 3) {
+                    isRunning = false;
+                    statusMsg.textContent = "Зонд упал на Солнце!";
+                    statusMsg.style.color = "#f87171";
+                    return;
+                }
+
+                const aSun = G_SUN / distSunSq;
+                const axSun = aSun * (dxSun / distSun);
+                const aySun = aSun * (dySun / distSun);
+
+                const dxJup = jupiter.x - probe.x;
+                const dyJup = jupiter.y - probe.y;
+                const distJupSq = dxJup * dxJup + dyJup * dyJup;
+                const distJup = Math.sqrt(distJupSq);
+
+                if (distJup < JUPITER_RADIUS + 2) {
+                    isRunning = false;
+                    statusMsg.textContent = "Столкновение с Юпитером!";
+                    statusMsg.style.color = "#f87171";
+                    return;
+                }
+
+                const safeDistJupSq = Math.max(distJupSq, 180);
+                const aJup = G_JUPITER / safeDistJupSq;
+                const axJup = aJup * (dxJup / distJup);
+                const ayJup = aJup * (dyJup / distJup);
+
+                probe.vx += (axSun + axJup) * dt;
+                probe.vy += (aySun + ayJup) * dt;
+
+                probe.x += probe.vx * dt;
+                probe.y += probe.vy * dt;
+            }
+
+            probe.trail.push({ x: probe.x, y: probe.y });
+            if (probe.trail.length > 450) {
+                probe.trail.shift();
+            }
+
+            const currentSpeedSim = Math.sqrt(probe.vx * probe.vx + probe.vy * probe.vy);
+            const currentSpeedKm = currentSpeedSim * SPEED_SCALE;
+            const diff = currentSpeedKm - initialSpeedKm;
+
+            currentSpeedEl.textContent = currentSpeedKm.toFixed(1);
+            deltaVEl.textContent = (diff >= 0 ? "+" : "") + diff.toFixed(1) + " км/с";
+            deltaVEl.style.color = diff > 0.5 ? "#4ade80" : (diff < -0.5 ? "#f87171" : "#38bdf8");
+
+            if (probe.x < -200 || probe.x > width + 200 || probe.y < -200 || probe.y > height + 200) {
+                isRunning = false;
+                statusMsg.textContent = "Маневр завершен: зонд покинул систему.";
+                statusMsg.style.color = "#4ade80";
+            }
+        }
+
+        function draw() {
+            ctx.fillStyle = "#05070e";
+            ctx.fillRect(0, 0, width, height);
+
+            for (const star of stars) {
+                ctx.fillStyle = `rgba(255, 255, 255, ${star.alpha})`;
+                ctx.beginPath();
+                ctx.arc(star.x * width, star.y * height, star.size, 0, Math.PI * 2);
+                ctx.fill();
+            }
+
+            ctx.save();
+            ctx.strokeStyle = "rgba(249, 115, 22, 0.25)";
+            ctx.lineWidth = 1.5;
+            ctx.setLineDash([6, 6]);
+            ctx.beginPath();
+            ctx.arc(centerX, centerY, JUPITER_ORBIT_R, 0, Math.PI * 2);
+            ctx.stroke();
+            ctx.restore();
+
+            const sunGlow = ctx.createRadialGradient(centerX, centerY, SUN_RADIUS * 0.3, centerX, centerY, SUN_RADIUS * 2.8);
+            sunGlow.addColorStop(0, "rgba(253, 224, 71, 0.9)");
+            sunGlow.addColorStop(0.4, "rgba(250, 204, 21, 0.3)");
+            sunGlow.addColorStop(1, "rgba(250, 204, 21, 0)");
+            ctx.fillStyle = sunGlow;
+            ctx.beginPath();
+            ctx.arc(centerX, centerY, SUN_RADIUS * 2.8, 0, Math.PI * 2);
+            ctx.fill();
+
+            ctx.fillStyle = "#facc15";
+            ctx.beginPath();
+            ctx.arc(centerX, centerY, SUN_RADIUS, 0, Math.PI * 2);
+            ctx.fill();
+
+            const jupField = ctx.createRadialGradient(jupiter.x, jupiter.y, JUPITER_RADIUS, jupiter.x, jupiter.y, JUPITER_RADIUS * 4.5);
+            jupField.addColorStop(0, "rgba(249, 115, 22, 0.22)");
+            jupField.addColorStop(1, "rgba(249, 115, 22, 0)");
+            ctx.fillStyle = jupField;
+            ctx.beginPath();
+            ctx.arc(jupiter.x, jupiter.y, JUPITER_RADIUS * 4.5, 0, Math.PI * 2);
+            ctx.fill();
+
+            ctx.fillStyle = "#f97316";
+            ctx.beginPath();
+            ctx.arc(jupiter.x, jupiter.y, JUPITER_RADIUS, 0, Math.PI * 2);
+            ctx.fill();
+
+            ctx.strokeStyle = "#c2410c";
+            ctx.lineWidth = 2.5;
+            ctx.beginPath();
+            ctx.moveTo(jupiter.x - JUPITER_RADIUS + 2, jupiter.y - 2);
+            ctx.lineTo(jupiter.x + JUPITER_RADIUS - 2, jupiter.y - 2);
+            ctx.stroke();
+
+            ctx.fillStyle = "#fdba74";
+            ctx.font = "12px sans-serif";
+            ctx.fillText("Юпитер", jupiter.x + 16, jupiter.y + 4);
+
+            if (probe.trail.length > 1) {
+                for (let i = 1; i < probe.trail.length; i++) {
+                    const ratio = i / probe.trail.length;
+                    ctx.strokeStyle = `rgba(56, 189, 248, ${ratio * 0.9})`;
+                    ctx.lineWidth = ratio * 3.5;
+                    ctx.beginPath();
+                    ctx.moveTo(probe.trail[i - 1].x, probe.trail[i - 1].y);
+                    ctx.lineTo(probe.trail[i].x, probe.trail[i].y);
+                    ctx.stroke();
+                }
+            }
+
+            if (!isRunning && probe.trail.length === 1) {
+                const arrowLen = initialSpeedKm * 2.2;
+                const angleRad = (parseFloat(angleSlider.value) * Math.PI) / 180;
+                const endX = probe.x + arrowLen * Math.cos(angleRad);
+                const endY = probe.y + arrowLen * Math.sin(angleRad);
+
+                ctx.save();
+                ctx.strokeStyle = "rgba(255, 255, 255, 0.75)";
+                ctx.lineWidth = 2;
+                ctx.setLineDash([4, 4]);
+                ctx.beginPath();
+                ctx.moveTo(probe.x, probe.y);
+                ctx.lineTo(endX, endY);
+                ctx.stroke();
+                ctx.restore();
+            }
+
+            ctx.fillStyle = "#ffffff";
+            ctx.shadowColor = "#38bdf8";
+            ctx.shadowBlur = 12;
+            ctx.beginPath();
+            ctx.arc(probe.x, probe.y, 4.5, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.shadowBlur = 0;
+        }
+
+        function loop() {
+            if (!isRunning) return;
+            updatePhysics();
+            draw();
+            if (isRunning) {
+                animationId = requestAnimationFrame(loop);
+            }
+        }
+
+        speedSlider.addEventListener('input', () => {
+            if (!isRunning) resetSimulation();
+        });
+
+        angleSlider.addEventListener('input', () => {
+            if (!isRunning) resetSimulation();
+        });
+
+        jupiterPosSlider.addEventListener('input', () => {
+            if (!isRunning) resetSimulation();
+        });
+
+        launchBtn.addEventListener('click', () => {
+            if (isRunning) return;
+            if (probe.trail.length > 1) {
+                resetSimulation();
+            }
+            isRunning = true;
+            statusMsg.textContent = "Полет выполняется...";
+            statusMsg.style.color = "#38bdf8";
+            loop();
+        });
+
+        resetBtn.addEventListener('click', resetSimulation);
+
+        resetSimulation();
+    </script>
+</body>
+</html>
